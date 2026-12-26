@@ -77,6 +77,26 @@ describe("exercises", () => {
     expect(res.status).toBe(200);
   });
 
+  it("busca ignora acento e caixa nas duas listas", async () => {
+    const tag = uid("busca");
+    const exercise = await prisma.exercise.create({
+      data: { name: `Tríceps Francês ${tag}`, category: "Tríceps", isPrebuilt: true }
+    });
+    try {
+      const q = encodeURIComponent(`TRICEPS frances ${tag}`);
+      const [prebuilt, own, miss] = await Promise.all([
+        request(app).get(`/api/exercises/prebuilt?q=${q}`),
+        request(app).get(`/api/exercises?q=${q}`).set("Authorization", `Bearer ${providerToken}`),
+        request(app).get(`/api/exercises/prebuilt?q=${q}x`)
+      ]);
+      expect(prebuilt.body.map((e: { id: string }) => e.id)).toEqual([exercise.id]);
+      expect(own.body.map((e: { id: string }) => e.id)).toEqual([exercise.id]);
+      expect(miss.body).toEqual([]);
+    } finally {
+      await prisma.exercise.delete({ where: { id: exercise.id } });
+    }
+  });
+
   // ── Provider exercises ────────────────────────────────────────────────────
   // Segunda camada: criação/edição/exclusão de exercício virou exclusiva do
   // admin (src/modules/admin/routes/admin.routes.ts) — as rotas POST/PATCH/

@@ -1210,13 +1210,13 @@ export const EXERCISE_CATEGORIES = [
   "Posterior",
   "Glúteos",
   "Quadríceps",
+  "Adutores / Abdutores",
   "Panturrilha",
   "Abdômen",
-  // Pra exercícios compostos/generalizados que não isolam um músculo só
-  // (ex: agachamento livre, remada) — em vez de forçar um dos grupos
-  // isolados acima.
-  "Membros Superiores",
-  "Membros Inferiores",
+  // Exercício composto entra no músculo principal. "Funcional" é só pra corpo
+  // inteiro/crossfit (kettlebell, burpee) e "Estabilidade", pra corretivos.
+  "Funcional",
+  "Estabilidade",
   "Alongamento",
   "Mobilidade",
   "Cardio",

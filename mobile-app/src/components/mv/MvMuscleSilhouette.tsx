@@ -14,10 +14,9 @@ import { useMvTheme } from "../../theme/MvThemeContext";
 // os 10 grupos musculares isolados mapeáveis das EXERCISE_CATEGORIES
 // (mobile-app/src/services/api/client.ts) aproximados nela — inclusive os
 // que anatomicamente ficariam melhor numa vista posterior (Dorsal,
-// Posterior, Glúteos). "Membros Superiores"/"Membros Inferiores" (exercícios
-// compostos, sem músculo isolado) destacam várias regiões de uma vez em vez
-// de uma só. As categorias sem músculo específico (Alongamento, Mobilidade,
-// Cardio) fazem o componente retornar null.
+// Posterior, Glúteos). As categorias sem região no desenho (Adutores /
+// Abdutores, Funcional, Estabilidade, Alongamento, Mobilidade, Cardio) fazem
+// o componente retornar null.
 
 type MuscleRegion =
   | "Peitoral"
@@ -32,8 +31,6 @@ type MuscleRegion =
   | "Abdômen";
 
 // Categoria (como vem de EXERCISE_CATEGORIES) -> região(ões) destacada(s).
-// Categorias de músculo isolado destacam só a própria região; "Membros
-// Superiores"/"Membros Inferiores" destacam várias de uma vez.
 const CATEGORY_REGIONS: Readonly<Record<string, readonly MuscleRegion[]>> = {
   "Peitoral": ["Peitoral"],
   "Ombros": ["Ombros"],
@@ -45,8 +42,6 @@ const CATEGORY_REGIONS: Readonly<Record<string, readonly MuscleRegion[]>> = {
   "Quadríceps": ["Quadríceps"],
   "Panturrilha": ["Panturrilha"],
   "Abdômen": ["Abdômen"],
-  "Membros Superiores": ["Ombros", "Bíceps", "Tríceps"],
-  "Membros Inferiores": ["Glúteos", "Quadríceps", "Posterior", "Panturrilha"],
 };
 
 type Props = {

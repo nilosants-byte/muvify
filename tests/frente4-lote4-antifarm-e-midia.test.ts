@@ -248,7 +248,7 @@ describe("Frente 4, Lote 4 — anti-farm de XP e integridade de mídia", () => {
     expect(res.status).toBe(400);
   });
 
-  it("entregar ficha com demoVideoUrl do YouTube é aceito", async () => {
+  it("demoVideoUrl enviado pelo profissional é ignorado (vídeo é só do admin)", async () => {
     vi.spyOn(CardToken.prototype, "create").mockResolvedValue({ id: "tok_test" } as any);
     vi.spyOn(Payment.prototype, "create").mockResolvedValue({ id: 9001, status: "approved" } as any);
 
@@ -270,7 +270,13 @@ describe("Frente 4, Lote 4 — anti-farm de XP e integridade de mídia", () => {
         ]
       });
 
+    // 200 e não 400: versões do app já instaladas ainda enviam o campo.
     expect(res.status).toBe(200);
+    const saved = await prisma.trainingPlanExercise.findMany({
+      where: { trainingPlan: { contractId: contract.id } }
+    });
+    expect(saved).toHaveLength(1);
+    expect(saved[0].demoVideoUrl).toBeNull();
   });
 
   it("entregar ficha com conteúdo trivial (nome de exercício com 2 caracteres) é rejeitado", async () => {
@@ -286,6 +292,43 @@ describe("Frente 4, Lote 4 — anti-farm de XP e integridade de mídia", () => {
       });
 
     expect(res.status).toBe(400);
+  });
+
+  it("admin apagar o vídeo tira o link do catálogo e a cópia das fichas, sem tocar nas de outro exercício", async () => {
+    const url = "https://youtube.com/shorts/abc123";
+    const [target, other] = await Promise.all(["Alvo", "Outro"].map((name) =>
+      exerciseService.createPrebuilt(adminId, {
+        name: uid(name), category: "Peitoral", mediaUrl: url, mediaType: "YOUTUBE"
+      })
+    ));
+    prebuiltExerciseIds.push(target.id, other.id);
+
+    const plan = await prisma.trainingPlan.create({
+      data: {
+        providerId,
+        title: "Ficha antiga com cópia do link",
+        exercises: {
+          create: [target, other].map((ex) => ({
+            exerciseId: ex.id, name: ex.name, repetitionsSets: "3x10", load: "10kg", demoVideoUrl: url
+          }))
+        }
+      }
+    });
+    const copies = async () => Object.fromEntries(
+      (await prisma.trainingPlanExercise.findMany({ where: { trainingPlanId: plan.id } }))
+        .map((item) => [item.exerciseId, item.demoVideoUrl])
+    );
+
+    // Editar só o nome não mexe no vídeo.
+    const renamed = await exerciseService.updatePrebuilt(adminId, target.id, { name: uid("Renomeado") });
+    expect(renamed).toMatchObject({ mediaUrl: url, mediaType: "YOUTUBE" });
+    expect(await copies()).toEqual({ [target.id]: url, [other.id]: url });
+
+    const cleared = await exerciseService.updatePrebuilt(adminId, target.id, { mediaUrl: "" });
+    expect(cleared).toMatchObject({ mediaUrl: null, mediaType: null });
+    expect(await copies()).toEqual({ [target.id]: null, [other.id]: url });
+
+    await prisma.trainingPlan.delete({ where: { id: plan.id } });
   });
 
   it("excluir exercício referenciado em ficha ativa é bloqueado com mensagem clara", async () => {

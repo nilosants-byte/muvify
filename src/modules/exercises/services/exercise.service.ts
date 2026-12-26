@@ -5,6 +5,22 @@ import { prisma } from "../../../config/prisma";
 import { AppError } from "../../../shared/errors/app-error";
 import { assertAdminAccess } from "../../../shared/utils/admin-access";
 import { writeAdminAuditLog } from "../../../shared/utils/admin-audit";
+import { normalizeLoose } from "../../../shared/utils/normalize-text";
+
+const MAX_EXERCISES = 500;
+
+/**
+ * Busca por nome ignorando acento e caixa ("triceps" acha "Tríceps"). Feita em
+ * memória porque o Postgres não ignora acento sem a extensão unaccent, e o
+ * catálogo tem só algumas centenas de linhas.
+ */
+function filterByName<T extends { name: string }>(exercises: T[], q?: string): T[] {
+  const term = q ? normalizeLoose(q) : "";
+  const matches = term
+    ? exercises.filter((exercise) => normalizeLoose(exercise.name).includes(term))
+    : exercises;
+  return matches.slice(0, MAX_EXERCISES);
+}
 
 type ListExercisesInput = {
   userId: string;
@@ -49,28 +65,22 @@ export class ExerciseService {
     const exercises = await prisma.exercise.findMany({
       where: {
         OR: visibilityFilter,
-        ...(category ? { category } : {}),
-        ...(q ? {
-          name: { contains: q, mode: "insensitive" as const }
-        } : {})
+        ...(category ? { category } : {})
       },
       orderBy: [{ isPrebuilt: "asc" }, { name: "asc" }],
-      take: 500,
     });
-    return stripVideoMedia(exercises);
+    return stripVideoMedia(filterByName(exercises, q));
   }
 
   async listPrebuilt(category?: string, q?: string) {
     const exercises = await prisma.exercise.findMany({
       where: {
         isPrebuilt: true,
-        ...(category ? { category } : {}),
-        ...(q ? { name: { contains: q, mode: "insensitive" as const } } : {})
+        ...(category ? { category } : {})
       },
       orderBy: [{ category: "asc" }, { name: "asc" }],
-      take: 500,
     });
-    return stripVideoMedia(exercises);
+    return stripVideoMedia(filterByName(exercises, q));
   }
 
   async createPrebuilt(adminId: string, input: {
@@ -126,7 +136,11 @@ export class ExerciseService {
     if (!exercise) throw new AppError("Exercício não encontrado.", StatusCodes.NOT_FOUND);
     if (!exercise.isPrebuilt) throw new AppError("Exercício não é pré-montado.", StatusCodes.BAD_REQUEST);
 
-    const updated = await prisma.exercise.update({
+    // Link vazio = admin apagou o vídeo: o tipo da mídia sai junto.
+    const mediaUrl = input.mediaUrl === undefined ? undefined : input.mediaUrl.trim() || null;
+    const mediaChanged = mediaUrl !== undefined && mediaUrl !== exercise.mediaUrl;
+
+    const updateExercise = prisma.exercise.update({
       where: { id: exerciseId },
       data: {
         ...(input.name !== undefined ? { name: input.name.trim() } : {}),
@@ -134,10 +148,25 @@ export class ExerciseService {
         ...(input.description !== undefined ? { description: input.description.trim() || null } : {}),
         ...(input.defaultRepetitionsSets !== undefined ? { defaultRepetitionsSets: input.defaultRepetitionsSets.trim() || null } : {}),
         ...(input.defaultRestLabel !== undefined ? { defaultRestLabel: input.defaultRestLabel.trim() || null } : {}),
-        ...(input.mediaUrl !== undefined ? { mediaUrl: input.mediaUrl.trim() || null } : {}),
-        ...(input.mediaType !== undefined ? { mediaType: input.mediaType || null } : {}),
+        ...(mediaUrl !== undefined ? { mediaUrl } : {}),
+        ...(mediaUrl === null
+          ? { mediaType: null }
+          : input.mediaType !== undefined ? { mediaType: input.mediaType } : {}),
       },
     });
+
+    // Fichas antigas guardam uma cópia do link (demoVideoUrl), usada quando o
+    // exercício está sem vídeo. Sem limpar, o vídeo apagado continuaria
+    // aparecendo pro cliente.
+    const [updated] = await prisma.$transaction([
+      updateExercise,
+      ...(mediaChanged
+        ? [prisma.trainingPlanExercise.updateMany({
+            where: { exerciseId, demoVideoUrl: { not: null } },
+            data: { demoVideoUrl: null }
+          })]
+        : [])
+    ]);
 
     await writeAdminAuditLog({
       adminId,

@@ -1121,7 +1121,10 @@ export class ConsultancyService {
         load: exercise.load,
         restSeconds: exercise.restSeconds,
         restLabel: exercise.restLabel,
-        demoVideoUrl: exercise.demoVideoUrl
+        // Vídeo é exclusivo do admin: a ficha mostra sempre o do catálogo
+        // (exercise.mediaUrl). O campo ainda é aceito na entrada porque
+        // versões do app já instaladas o enviam, mas é ignorado.
+        demoVideoUrl: null
       };
     });
   }

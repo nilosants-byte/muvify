@@ -28,7 +28,7 @@ import {
 import { useAppState } from "../../state/AppState";
 import { useMvTheme } from "../../theme/MvThemeContext";
 import { MvButton, MvCard, MvInput, MvMediaPreviewModal, MvText, MvProcessingModal } from "../../components/mv";
-import { handleScreenError } from "../shared/api-helpers";
+import { handleScreenError, normalizeText } from "../shared/api-helpers";
 import { StepProgressBar } from "../../components/professional/UXReformComponents";
 import { useAuthQuery } from "../../hooks/useAuthQuery";
 import { queryKeys } from "../../lib/queryKeys";
@@ -337,13 +337,13 @@ export function ProfessionalTrainingCreationScreen({ navigation, route }: Props)
   }, [trainingQuery.error, showToast, navigation]);
 
   const filteredPrebuilt = useMemo(() => {
-    const normalized = searchQuery.trim().toLowerCase();
+    const normalized = normalizeText(searchQuery).trim();
     return prebuiltExercises.filter((exercise) => {
       const matchCategory = selectedCategory === "all" || exercise.category === selectedCategory;
       const matchQuery =
         !normalized ||
-        exercise.name.toLowerCase().includes(normalized) ||
-        exercise.category.toLowerCase().includes(normalized);
+        normalizeText(exercise.name).includes(normalized) ||
+        normalizeText(exercise.category).includes(normalized);
       return matchCategory && matchQuery;
     });
   }, [prebuiltExercises, searchQuery, selectedCategory]);

@@ -155,12 +155,16 @@ export function AdminExercisesScreen({ navigation }: Props) {
     }
     try {
       setSaving(true);
+      const hadYoutubeVideo =
+        exercises.find((e) => e.id === editingId)?.mediaType === "YOUTUBE";
       const body = {
         name: form.name.trim(),
         category: form.category,
         defaultRepetitionsSets: DEFAULT_REPS,
         defaultRestLabel: DEFAULT_REST,
-        mediaUrl: youtubeUrl || undefined,
+        // "" (e não undefined) é o que faz o servidor apagar o vídeo. Só quando
+        // havia um do YouTube, pra não apagar outra mídia que o form não mostra.
+        mediaUrl: youtubeUrl || (hadYoutubeVideo ? "" : undefined),
         mediaType: youtubeUrl ? ("YOUTUBE" as const) : undefined,
       };
       if (editingId) {
@@ -449,6 +453,13 @@ export function AdminExercisesScreen({ navigation }: Props) {
               keyboardType="url"
               maxLength={2048}
             />
+            {form.youtubeUrl.length > 0 && (
+              <MvButton
+                variant="ghost"
+                label="Remover vídeo"
+                onPress={() => setForm((p) => ({ ...p, youtubeUrl: "" }))}
+              />
+            )}
 
             {/* Delete button in edit mode */}
             {editingId && (
